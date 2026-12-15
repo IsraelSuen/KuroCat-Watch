@@ -1,4 +1,5 @@
 import './panel.css';
+import { StockChart } from './chart.ts';
 import {
   market,
   candidates,
@@ -98,6 +99,20 @@ export function mountStocks() {
     draft = '',
     notice = '';
   let memo: Record<string, Point[]> = {};
+  let chart: StockChart | undefined;
+  let returnScroll = 0;
+  function chartLink(code: string, suffix = '') {
+    return `<button type="button" class="sw-name sw-open-chart" data-sw="chart" data-id="${esc(code)}" title="${esc(name(code))} · ${esc(code)} · 查看分时和日 K">${esc(name(code))}${suffix}</button>`;
+  }
+  function updateChart() {
+    if (!chart) return;
+    const code = chart.code;
+    const warning =
+      st.error || st.missing.includes(code) || st.failedBars.includes(code)
+        ? '行情更新失败，日线可能为缓存'
+        : '';
+    chart.update(points(code), st.quotes[code], st.busy, warning);
+  }
   function save() {
     memo = {};
     try {
@@ -114,12 +129,7 @@ export function mountStocks() {
       ...s.list.map((x) => [x.code, name(x.code) + '（' + x.code + '）']),
     ]);
   const points = (code: string) =>
-    (memo[code] ??= compute(
-      mergedBars(cache[code]?.bars ?? [], st.quotes[code]),
-      code,
-      s,
-      st.quotes[code],
-    ));
+    (memo[code] ??= compute(mergedBars(cache[code]?.bars ?? [], st.quotes[code]), code, s, st.quotes[code]));
   const touches = (p: Point) => p.hits.filter((id) => s.indicators.includes(events[id]?.[0] ?? id));
   function activeRules(series: Point[]) {
     return s.rules.filter((r) => r.on && series.slice(-r.hold).some((p) => p.matches.includes(r.id)));
@@ -155,18 +165,15 @@ export function mountStocks() {
     const tag = rules[0]?.tag ?? '先观察';
     if (!q)
       return box(
-        row(
-          '<strong>' + esc(name(code)) + '</strong>',
-          badge(st.busy ? '获取中' : st.last ? '无报价' : '待刷新'),
-        ) + tip(code),
-        'sw-wait',
+        row(chartLink(code), badge(st.busy ? '获取中' : st.last ? '无报价' : '待刷新')) + tip(code),
+        'sw-wait sw-click-card',
       );
     const change = pct(q),
       tone = color(change),
       validTag = stale ? '缓存' : tag;
     return box(
       row(
-        `<strong class="sw-name" title="${esc(name(code))} · ${code}">${esc(name(code))}</strong><b class="sw-price ${tone}">${fmt(q.close, q.digits)}</b>`,
+        chartLink(code) + `<b class="sw-price ${tone}">${fmt(q.close, q.digits)}</b>`,
         badge(
           validTag,
           stale
@@ -194,7 +201,7 @@ export function mountStocks() {
                 : '近 30 日无已选指标信号',
         ) +
         btn('信号历史', 'history', code, 'wide'),
-      'sw-quote',
+      'sw-quote sw-click-card',
     );
   }
   function overview() {
@@ -304,7 +311,7 @@ export function mountStocks() {
           (s.list
             .map((o) =>
               row(
-                `<span class="sw-name">${esc(name(o.code))} <small>（${o.code}）</small></span>`,
+                chartLink(o.code, ` <small>（${esc(o.code)}）</small>`),
                 btn('删除', 'remove', o.code),
                 'sw-watch',
               ),
@@ -318,9 +325,7 @@ export function mountStocks() {
             '可批量添加股票、ETF、指数，用空格或逗号隔开。同码时请选市场，也可输入 sh000001、sz000001 或 bj 加六位代码。',
           ) +
           (notice ? '<p class="sw-alert">' + esc(notice) + '</p>' : '') +
-          matches
-            .map((o) => row(esc(o.name) + ' (' + o.code + ')', btn('加入', 'choose', o.code)))
-            .join(''),
+          matches.map((o) => row(esc(o.name) + ' (' + o.code + ')', btn('加入', 'choose', o.code))).join(''),
       )
     );
   }
@@ -547,9 +552,8 @@ export function mountStocks() {
       ) +
       box(
         row('<b>提醒记录</b>', journal.logs.length ? btn('清空', 'clear') : '') +
-          (journal.logs
-            .map((l) => '<div class="sw-entry">' + esc(l.text) + tip(l.at) + '</div>')
-            .join('') || tip('还没有提醒。可在设置中发送测试气泡。')),
+          (journal.logs.map((l) => '<div class="sw-entry">' + esc(l.text) + tip(l.at) + '</div>').join('') ||
+            tip('还没有提醒。可在设置中发送测试气泡。')),
       )
     );
   }
@@ -579,7 +583,9 @@ export function mountStocks() {
       ) +
       box(
         setting('firstTab', '右键优先打开股票页') +
-          tip('自选、规则和提醒记录保存在本机。仅开启监控、手动刷新或查找代码时向行情源请求证券数据。') +
+          tip(
+            '自选、规则和提醒记录保存在本机。查看图表、开启监控、手动刷新或查找代码时会向行情源请求证券数据。',
+          ) +
           tip('KuroCat 盯盘版 · 基于开源 v5.2.2 修改，非官方发行。' + warning),
       )
     );
@@ -600,13 +606,19 @@ export function mountStocks() {
   function paint(top = false) {
     const saved = scroll.scrollTop;
     if (!s.list.some((x) => x.code === testCode)) testCode = s.list[0]?.code ?? '';
-    const content = detail
-      ? history(detail)
-      : mode.startsWith('test-')
-        ? test()
-        : mode
-          ? editor()
-          : pages[page]();
+    const content = chart
+      ? row(
+          btn('‹ 返回', 'back') + '<strong class="sw-name">' + esc(name(chart.code)) + '</strong>',
+          '<small>' + esc(chart.code) + '</small>',
+          'sw-chart-title',
+        )
+      : detail
+        ? history(detail)
+        : mode.startsWith('test-')
+          ? test()
+          : mode
+            ? editor()
+            : pages[page]();
     root.innerHTML =
       '<div class="sw-top">' +
       header() +
@@ -629,6 +641,10 @@ export function mountStocks() {
           )
         : '') +
       content;
+    if (chart) {
+      root.append(chart.element);
+      updateChart();
+    }
     scroll.scrollTop = top || error || confirmId ? 0 : saved;
   }
   function updateView(e: StorageEvent) {
@@ -639,6 +655,12 @@ export function mountStocks() {
     memo = {};
     // Never reset an in-progress edit, open selector or slider drag on a quote tick.
     const bar = root.querySelector<HTMLElement>('.sw-top');
+    if (chart) {
+      if (bar) bar.innerHTML = header();
+      if (e.key !== logKey) updateChart();
+      if (s.enabled && e.key === stateKey && !st.busy && !st.error) void chart.load();
+      return;
+    }
     if (
       (page === 0 || mode.startsWith('test-') || (page === 4 && e.key === logKey)) &&
       !confirmId &&
@@ -648,6 +670,7 @@ export function mountStocks() {
     else if (bar) bar.innerHTML = header();
   }
   function reset() {
+    chart = undefined;
     detail = mode = editId = error = confirmId = '';
   }
   function add(o: SymbolItem) {
@@ -863,6 +886,7 @@ export function mountStocks() {
       id = b.dataset.id ?? '';
     error = '';
     if (a === 'refresh') {
+      void chart?.load(true);
       channel.postMessage('refresh');
       return;
     }
@@ -878,11 +902,29 @@ export function mountStocks() {
       return;
     }
     if (a === 'back') {
+      const restore = chart || detail;
       reset();
       paint(true);
+      if (restore) scroll.scrollTop = returnScroll;
+      return;
+    }
+    if (a === 'chart') {
+      returnScroll = scroll.scrollTop;
+      chart = new StockChart(id);
+      paint(true);
+      void chart.load(true);
+      if (
+        !st.busy &&
+        (!st.quotes[id] ||
+          !cache[id] ||
+          st.failedBars.includes(id) ||
+          (Date.now() - st.last > 60000 && !s.enabled))
+      )
+        channel.postMessage('refresh');
       return;
     }
     if (a === 'history') {
+      returnScroll = scroll.scrollTop;
       detail = id;
       paint(true);
       return;
@@ -920,9 +962,7 @@ export function mountStocks() {
     }
     if (a === 'pref') Object.assign(s, { [id]: !s[id as keyof Settings] });
     if (a === 'indicator')
-      s.indicators = s.indicators.includes(id)
-        ? s.indicators.filter((v) => v !== id)
-        : [...s.indicators, id];
+      s.indicators = s.indicators.includes(id) ? s.indicators.filter((v) => v !== id) : [...s.indicators, id];
     if (a === 'choose') {
       const o = matches.find((m) => m.code === id);
       if (o && add(o)) {

@@ -1,6 +1,13 @@
-# KuroCat 盯盘版 1.0
+# KuroCat 盯盘版 1.1.0
 
 这是基于 [qianyiai/KuroCat v5.2.2](https://github.com/qianyiai/KuroCat/tree/56293a599b7116c734c5afd1eac82b2638b0c7f5) 的非官方 Windows 分支。上游许可见 [LICENSE](LICENSE)。上游文档中的预编译下载不包含本分支功能。首次使用请看 [盯盘说明](distribution/ReadMe.txt)。
+
+## 1.1 图表更新
+
+- 点击股票卡片或自选证券名称可打开图表。分时数据来自腾讯 `/appstock/app/minute/query`。仅在需要显示分时图时请求对应代码。分时请求不写入提醒状态，切换证券后旧响应不会覆盖新图表。
+- `src/stock/intraday.ts` 过滤午休和盘后记录，按交易时段排列时间点，将累计成交量转为每分钟成交量。缺少连续记录时保留缺口。
+- `src/stock/plot.ts` 和 `chart.ts` 绘制分时线、日 K、成交量和十字线。先对完整日线计算均线，再截取可视区间。MA20 和 MA60 支持独立开关，MA60 也可用于试算和自定义条件。
+- 交互测试覆盖整张行情卡和独立历史按钮、切换证券、分时异常重试、均线开关、日期范围、悬停、锁定和键盘移动。
 
 ## 改动
 
@@ -40,6 +47,6 @@ python3 distribution/package.py ../release
 
 ## 验证范围
 
-- 已验证腾讯原始报价与日线样本、9 组计算与提醒测试、TypeScript 构建及 Windows x64 交叉编译。
+- 已验证腾讯原始报价与日线样本、14 组图表、计算与提醒测试、TypeScript 构建及 Windows x64 交叉编译。
 - Chromium 双窗口测试模拟 Tauri 调用，回放已获取的行情，检查六个页面、添加/删除、试算、编辑、断网恢复、小窗口、气泡和菜单销毁后继续盯盘。模拟交易时钟验证去重和收盘确认。
 - 在独立 Wine 10 环境中运行安装器、核对安装文件、启动主程序的标准输入输出接口并卸载。尚未在原生 Windows 实机验证 WebView2 整体运行、WinHTTP 网络、键鼠响应及跨屏位置。

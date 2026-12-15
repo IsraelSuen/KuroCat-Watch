@@ -15,6 +15,8 @@ import {
   pct,
 } from '../src/stock/core.ts';
 import { evaluate } from '../src/stock/monitor.ts';
+import { parseMinutes } from '../src/stock/intraday.ts';
+import { minutePlot, dailyPlot, nearest } from '../src/stock/plot.ts';
 const code = 'sh600900';
 const day = (i) => new Date(Date.UTC(2026, 1, i - 40)).toISOString().slice(0, 10);
 const series = Array.from({ length: 41 }, (_, i) => ({
@@ -175,4 +177,110 @@ test('冷却按交易日计数，收盘确认不受盘中冷却限制', () => {
   assert(canSend(last, 'live', '2026-02-04', days, 2));
   assert(canSend(last, 'close', last.date, days, 20));
   assert(canSend(last, 'live', '2026-02-02', days, 0));
+});
+
+function minuteData(rows, date = '20260202', closing = '4.070') {
+  const fields = [];
+  fields[4] = closing;
+  fields[30] = '20260202150000';
+  return JSON.stringify({ data: { [code]: { data: { date, data: rows }, qt: { [code]: fields } } } });
+}
+const days = Array.from({ length: 160 }, (_, i) => ({
+  date: day(i),
+  open: 10 + i / 10,
+  close: 10 + i / 10,
+  high: 11 + i / 10,
+  low: 9 + i / 10,
+  vol: 1000 + i,
+}));
+const visible = { ma20: true, ma60: true };
+test('分时按交易时段排布，午间合并，剔除越界时刻，保留 ETF 精度', () => {
+  const result = parseMinutes(
+    minuteData([
+      '0925 4.100 2',
+      '0931 4.062 102',
+      '0930 4.071 40',
+      '0931 4.061 105',
+      '0961 4.050 13',
+      '1130 4.051 1200',
+      '1200 4.099 1201',
+      '1300 4.051 1200',
+      '1301 4.055 1240',
+      '1500 4.065 2020',
+      '1530 4.060 4020',
+      '1499 4.000 -19',
+      '1459 0 1000',
+    ]),
+    code,
+  );
+  assert.equal(result.date, date);
+  assert.equal(result.digits, 3);
+  assert.equal(result.prev, 4.07);
+  assert.deepEqual(
+    result.points.map((p) => p.slot),
+    [0, 1, 120, 121, 122, 241],
+  );
+  assert.deepEqual(
+    result.points.map((p) => p.volume),
+    [40, 65, NaN, 0, 40, NaN],
+  );
+  assert.equal(result.points[1].price, 4.061);
+  const plot = minutePlot(result, result.prev);
+  assert.equal(nearest(plot, 0).key, '09:30');
+  assert.equal(nearest(plot, 1).key, '15:00');
+  assert.doesNotMatch(plot.svg, /NaN|Infinity/);
+});
+test('只画已返回的分时点，开盘一字价格、零成交量和缺昨收时坐标有效', () => {
+  const result = parseMinutes(minuteData(['0930 10.00 0', '0931 10.00 0'], '20260203'), code);
+  assert.ok(Number.isNaN(result.prev));
+  const plot = minutePlot(result, result.prev);
+  assert.doesNotMatch(plot.svg, /NaN|Infinity/);
+  assert.ok(plot.samples.at(-1).x < 50);
+  assert.equal(nearest(plot, 1).key, '09:31');
+});
+test('拒绝错误代码、日期、空响应和无效分时', () => {
+  for (const invalid of [
+    minuteData([]),
+    minuteData(['0930 10 1'], '20260230'),
+    minuteData(['bad', '0000 12 33', '0930 -1 0', null]),
+    '{}',
+    'x',
+  ])
+    assert.throws(() => parseMinutes(invalid, code));
+  assert.throws(() => parseMinutes(minuteData(['0930 10.20 2000']), 'sz000001'));
+});
+test('MA20 / MA60 单独预热，切换图表范围时保留历史，并能作为自定义指标', () => {
+  const s = setup();
+  s.custom = [{ id: 'test60', name: '60 日线', code, op: '>=', metric: 'ma60', threshold: 12.95 }];
+  const series = compute(days, code, s);
+  assert.ok(Number.isNaN(series[18].ma20));
+  assert.ok(Number.isNaN(series[58].ma60));
+  assert.ok(Math.abs(series[19].ma20 - 10.95) < 1e-8);
+  assert.ok(Math.abs(series[59].ma60 - 12.95) < 1e-8);
+  assert.ok(!series[58].hits.includes('test60') && series[59].hits.includes('test60'));
+  for (const count of [30, 60, 100]) {
+    const plot = dailyPlot(series, count, 2, visible);
+    assert.equal(plot.samples.length, count);
+    assert.equal(plot.samples[0].bar.ma60, series.at(-count).ma60);
+    assert.equal(plot.samples.at(-1).bar.ma20, series.at(-1).ma20);
+    assert.match(plot.svg, /sw-ma20/);
+    assert.match(plot.svg, /sw-ma60/);
+    assert.doesNotMatch(plot.svg, /NaN|Infinity/);
+  }
+  const hidden = dailyPlot(series, 30, 2, { ma20: true, ma60: false });
+  assert.match(hidden.svg, /sw-ma20/);
+  assert.doesNotMatch(hidden.svg, /sw-ma60/);
+});
+test('当日最新报价只替换一根日 K，两条均线各自正确更新，短历史不补零', () => {
+  const last = days.at(-1);
+  const fresh = { ...q, ...last, close: last.close + 0.6 };
+  const merged = mergedBars(days, fresh);
+  assert.equal(merged.length, 160);
+  const old = compute(days, code, setup()).at(-1),
+    updated = compute(merged, code, setup()).at(-1);
+  assert.ok(Math.abs(updated.ma60 - old.ma60 - 0.01) < 1e-8);
+  assert.ok(Math.abs(updated.ma20 - old.ma20 - 0.03) < 1e-8);
+  const flat = compute([{ ...last, vol: 0, low: last.close, high: last.close }], code, setup());
+  const plot = dailyPlot(flat, 60, 2, visible);
+  assert.doesNotMatch(plot.svg, /sw-ma20|sw-ma60|NaN|Infinity/);
 });

@@ -15,6 +15,9 @@ const BG_UPDATE_BASE_INTERVAL_SECS: u64 = 30 * 60;
 const BG_UPDATE_JITTER_SECS: u64 = 3 * 60;
 const BG_UPDATE_SLEEP_STEP_SECS: u64 = 60;
 
+// The manual upstream check compares against the imported KuroCat snapshot.
+// The Watch edition has its own release series and Windows version.
+const UPSTREAM_VERSION: &str = "5.2.2";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 static LATEST_UPDATE_CACHE: OnceLock<Mutex<Option<UpdateInfo>>> = OnceLock::new();
@@ -1231,7 +1234,7 @@ pub fn check_latest_update() -> Result<UpdateInfo, String> {
         .map_err(|e| format!("解析最新版本信息失败: {}", e))?;
 
     let install_kind = detect_install_kind();
-    let mut info = build_update_info_from_release(&rel, CURRENT_VERSION, install_kind);
+    let mut info = build_update_info_from_release(&rel, UPSTREAM_VERSION, install_kind);
     // Upstream builds do not include the watch panel. Only link to release notes.
     info.download_url = None;
     info.release_url = REPO_RELEASES_PAGE.to_string();

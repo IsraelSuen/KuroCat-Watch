@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as temp:
     loader=next(registry.glob('*/webview2-com-sys-0.39.1/x64/WebView2Loader.dll'))
     assert hashlib.sha256(loader.read_bytes()).hexdigest()=='86545b66cdb0603bc26b626fb9ad610cb6e71f28d468f5ea66df23b03dda96d5'
     exe=EXE.read_bytes()
-    assert b'market_data' in exe and b'web.ifzq.gtimg.cn' in exe
+    assert b'market_data' in exe and b'web.ifzq.gtimg.cn' in exe and b'/appstock/app/minute/query' in exe
     for html in ('index','menu'):
         js=re.search(r'/assets/([a-zA-Z0-9_-]+\.js)',(ROOT/'dist'/(html+'.html')).read_text())[1]
         assert js.encode() in exe,'rebuild after frontend changes'

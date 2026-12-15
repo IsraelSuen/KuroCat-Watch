@@ -1,3 +1,4 @@
+import { parseMinutes } from './intraday.ts';
 import { invoke } from '@tauri-apps/api/core';
 import {
   defaults,
@@ -50,12 +51,13 @@ export function preferences(): Settings {
     return p;
   return { ...p, ...saved, list: saved.list.filter((s) => validCode(s.code)).slice(0, 50) };
 }
-async function fetchText(codes: string[], daily: boolean) {
-  const data = await invoke<ArrayBuffer>('market_data', { codes, daily });
-  return new TextDecoder(daily ? 'utf-8' : 'gb18030').decode(new Uint8Array(data));
+async function fetchText(codes: string[], daily: boolean, minute = false) {
+  const data = await invoke<ArrayBuffer>('market_data', { codes, daily, minute });
+  return new TextDecoder(daily || minute ? 'utf-8' : 'gb18030').decode(new Uint8Array(data));
 }
 export const fetchQuotes = async (codes: string[]) => parseQuotes(await fetchText(codes, false));
 export const fetchBars = async (code: string) => parseBars(await fetchText([code], true), code);
+export const fetchMinutes = async (code: string) => parseMinutes(await fetchText([code], false, true), code);
 export function codesFor(s: Settings) {
   return [...new Set([market, ...s.list.map((x) => x.code)])];
 }

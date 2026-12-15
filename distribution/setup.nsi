@@ -8,16 +8,17 @@ InstallDir "$LOCALAPPDATA\Programs\KuroCatWatch"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 BrandingText "KuroCat Watch  ·  基于 KuroCat 5.2.2 的非官方修改版"
-VIProductVersion "5.2.2.1"
+VIProductVersion "1.1.0.0"
 VIAddVersionKey "ProductName" "KuroCat Watch"
-VIAddVersionKey "FileVersion" "5.2.2.1"
+VIAddVersionKey "FileVersion" "1.1.0.0"
+VIAddVersionKey "ProductVersion" "1.1.0"
 VIAddVersionKey "FileDescription" "KuroCat Watch · Windows x64"
 VIAddVersionKey "LegalCopyright" "KuroCat Contributors (MIT) · Unofficial fork"
 !define MUI_ICON "../src-tauri/icons/icon.ico"
 !define MUI_UNICON "../src-tauri/icons/icon.ico"
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "安装 KuroCat 盯盘版"
-!define MUI_WELCOMEPAGE_TEXT "桌面奶牛猫和自选行情提醒。请先退出正在运行的 KuroCat。$\r$\n$\r$\n程序将安装到当前用户目录，并创建桌面和开始菜单快捷方式。首次启动后，右键小猫 → 股票 → 开启监控。$\r$\n$\r$\n需要 Windows 10 或 11（x64）和 Microsoft Edge WebView2 运行时。"
+!define MUI_WELCOMEPAGE_TEXT "桌面奶牛猫、自选行情提醒和分时 / 日 K 图表。请先退出正在运行的 KuroCat。$\r$\n$\r$\n程序将安装到当前用户目录，并创建桌面和开始菜单快捷方式。首次启动后，右键小猫 → 股票 → 开启监控。$\r$\n$\r$\n需要 Windows 10 或 11（x64）和 Microsoft Edge WebView2 运行时。"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\KuroCat-Watch.exe"
@@ -60,7 +61,7 @@ Section "KuroCat Watch"
   CreateShortcut "$DESKTOP\KuroCat 盯盘版.lnk" "$INSTDIR\KuroCat-Watch.exe"
   CreateShortcut "$SMPROGRAMS\KuroCat 盯盘版.lnk" "$INSTDIR\KuroCat-Watch.exe"
   WriteRegStr HKCU "${ARP}" "DisplayName" "KuroCat 盯盘版"
-  WriteRegStr HKCU "${ARP}" "DisplayVersion" "5.2.2.1"
+  WriteRegStr HKCU "${ARP}" "DisplayVersion" "1.1.0"
   WriteRegStr HKCU "${ARP}" "DisplayIcon" "$INSTDIR\KuroCat-Watch.exe"
   WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${ARP}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

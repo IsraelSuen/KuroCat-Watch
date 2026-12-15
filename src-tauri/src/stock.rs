@@ -1,7 +1,11 @@
-// Limit the webview to the two market-data operations. No caller-supplied URLs,
+// Limit the webview to quote, daily and intraday requests. No caller-supplied URLs,
 // filesystem paths, HTTP headers, account data or executable script responses.
-fn market_url(codes: &[String], daily: bool) -> Result<String, String> {
-    if codes.is_empty() || codes.len() > 60 || (daily && codes.len() != 1) {
+fn market_url(codes: &[String], daily: bool, minute: bool) -> Result<String, String> {
+    if codes.is_empty()
+        || codes.len() > 60
+        || ((daily || minute) && codes.len() != 1)
+        || (daily && minute)
+    {
         return Err("请求的证券数量无效".into());
     }
     for code in codes {
@@ -11,7 +15,9 @@ fn market_url(codes: &[String], daily: bool) -> Result<String, String> {
             return Err("证券代码错误".into());
         }
     }
-    Ok(if daily {
+    Ok(if minute {
+        format!("https://web.ifzq.gtimg.cn/appstock/app/minute/query?code={}", codes[0])
+    } else if daily {
         format!("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={},day,,,160,qfq", codes[0])
     } else {
         format!("https://qt.gtimg.cn/q={}", codes.join(","))
@@ -19,14 +25,18 @@ fn market_url(codes: &[String], daily: bool) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub async fn market_data(codes: Vec<String>, daily: bool) -> Result<tauri::ipc::Response, String> {
-    let url = market_url(&codes, daily)?;
+pub async fn market_data(
+    codes: Vec<String>,
+    daily: bool,
+    minute: bool,
+) -> Result<tauri::ipc::Response, String> {
+    let url = market_url(&codes, daily, minute)?;
     #[cfg(windows)]
     {
         tauri::async_runtime::spawn_blocking(move || {
             let mut bytes = Vec::with_capacity(16384);
             crate::updater::winhttp_client::get_stream(
-                &url, "KuroCatWatch/1.0", Some("Cache-Control: no-cache\r\n"), 8_000, |chunk| {
+                &url, concat!("KuroCatWatch/", env!("CARGO_PKG_VERSION")), Some("Cache-Control: no-cache\r\n"), 8_000, |chunk| {
                     if bytes.len() + chunk.len() > 768 * 1024 {
                         return Err("行情响应过大".into());
                     }

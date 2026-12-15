@@ -3,7 +3,7 @@
 export type SymbolItem = { code: string; name: string };
 export type Bar = { date: string; open: number; close: number; high: number; low: number; vol: number };
 export type Quote = Bar & SymbolItem & { time: string; prev: number; digits: number };
-export type Metric = 'close' | 'pct' | 'ratio' | 'ma5' | 'ma20' | 'rsi' | 'dif' | 'k';
+export type Metric = 'close' | 'pct' | 'ratio' | 'ma5' | 'ma20' | 'ma60' | 'rsi' | 'dif' | 'k';
 export type Operator = '>=' | '<=' | 'up' | 'down';
 export type Custom = {
   id: string;
@@ -68,6 +68,7 @@ export const metrics: Record<Metric, string> = {
   ratio: '成交量 / 前5日均量',
   ma5: 'MA5',
   ma20: 'MA20',
+  ma60: 'MA60',
   rsi: 'RSI(14)',
   dif: 'MACD · DIF',
   k: 'KDJ · K',
@@ -82,7 +83,7 @@ export const tags = ['先观察', '准备入场', '突破提示', '风险提醒'
 export const descriptions: Record<string, string> = {
   flow: '量价估算，非真实资金流。准备＝收盘价站上 MA5 且成交量高于前 5 日均量。突破＝量比达 1.5 且突破前 20 日最高价。转弱＝放量跌破 MA5。',
   volume: '今日成交量除以前 5 日均量。达到 2 倍为倍量，低于 0.7 倍为缩量。盘中成交量尚未累积完整。',
-  ma: '收盘价的 5、10、20 日简单移动平均线。计算 MA5 与 MA10 的交叉、股价对 MA20 的穿越及连续三日收阴。',
+  ma: '收盘价的 5、10、20、60 日简单移动平均线。计算 MA5 与 MA10 的交叉、股价对 MA20 的穿越及连续三日收阴。',
   macd: 'DIF = EMA12 − EMA26，DEA = DIF 的 9 日指数均线。柱值为两者差的 2 倍。检测 DIF 与 DEA 交叉。',
   kdj: '以 9 日最高及最低价计算 RSV。K、D 按 1/3 平滑，初值 50，J = 3K − 2D。检测 K 与 D 交叉。',
   rsi: '14 日 Wilder 相对强弱指数，检测首次进入 70 以上或 30 以下区间。',
@@ -271,7 +272,8 @@ export function compute(bars: Bar[], code: string, s: Settings, quote?: Quote): 
     const ma = (n: number) => (i >= n - 1 ? mean(recent(n).map((b) => b.close)) : NaN);
     const ma5 = ma(5),
       ma10 = ma(10),
-      ma20 = ma(20);
+      ma20 = ma(20),
+      ma60 = ma(60);
     const sd = Math.sqrt(mean(recent(20).map((b) => (b.close - ma20) ** 2)));
     const upper = ma20 + 2 * sd,
       lower = ma20 - 2 * sd;
@@ -298,6 +300,7 @@ export function compute(bars: Bar[], code: string, s: Settings, quote?: Quote): 
       ma5,
       ma10,
       ma20,
+      ma60,
       ratio,
       upper,
       lower,
@@ -372,7 +375,7 @@ export function values(p: Point, id: string, s: Settings): string {
     case 'volume':
       return f(p.vol / 1e4, 2) + ' 万手 · 前5日均量的 ' + f(p.ratio) + ' 倍';
     case 'ma':
-      return 'MA5 ' + f(p.ma5) + ' · MA10 ' + f(p.ma10) + ' · MA20 ' + f(p.ma20);
+      return 'MA5 ' + f(p.ma5) + ' · MA10 ' + f(p.ma10) + ' · MA20 ' + f(p.ma20) + ' · MA60 ' + f(p.ma60);
     case 'macd':
       return 'DIF ' + f(p.dif, 3) + ' · DEA ' + f(p.dea, 3) + ' · 柱 ' + f((p.dif - p.dea) * 2, 3);
     case 'kdj':

@@ -290,7 +290,7 @@ let resolvedBackendLocale: string | null = null;
 let sliderDragging = false;
 let opacitySliderDragging = false;
 let volumeSliderDragging = false;
-let currentAppVersion = '5.2.0';
+let currentAppVersion = '1.1.0';
 let cachedUpdateInfo: UpdateInfo | null = null;
 let updateBusy = false;
 let activeTab: MenuTabId = 'appearance';
@@ -663,7 +663,7 @@ function renderFooterUpdateState(customLabel?: string, ready = false): void {
     hint.textContent = '查看原版 v' + cachedUpdateInfo.latestVersion;
   } else {
     hint.textContent = '盯盘版 v' + currentAppVersion;
-    if (btnCheckUpdateEl) btnCheckUpdateEl.title = '检查原版更新（仅查看，原版不含盯盘功能）';
+    if (btnCheckUpdateEl) btnCheckUpdateEl.title = `基于 KuroCat v5.2.2 · 检查原版更新（仅查看，原版不含盯盘功能）`;
   }
 }
 

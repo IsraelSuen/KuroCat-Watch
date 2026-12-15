@@ -23,6 +23,7 @@ mod progress;
 mod tray;
 #[cfg(target_os = "macos")]
 mod trackpad;
+mod stock;
 mod updater;
 mod wardrobe;
 mod win_autostart;
@@ -10486,7 +10487,7 @@ pub fn run() {
     }
 
     let is_first_run = !config::config_path().exists();
-    updater::init_first_run_flag(is_first_run);
+    // No upstream activation marker for this fork.
     let mut initial_settings = load_settings();
     let mut initial_wardrobe = wardrobe::load_wardrobe_state();
     let dropin_updated_settings =
@@ -10517,7 +10518,7 @@ pub fn run() {
             initial_settings.autostart = false;
         }
         save_settings(&initial_settings);
-    } else if dropin_updated_settings {
+    } else if is_first_run || dropin_updated_settings {
         save_settings(&initial_settings);
     }
     let settings_arc = Arc::new(Mutex::new(initial_settings.clone()));
@@ -10929,7 +10930,7 @@ pub fn run() {
             start_storage_watcher(handle.clone());
             #[cfg(windows)]
             win_start_single_instance_wake_listener(handle.clone());
-            updater::start_background_update_checker(handle.clone());
+            // This fork checks upstream releases only on explicit request.
             std::thread::spawn(|| {
                 companion_hooks::repair_legacy_companion_hooks_on_startup();
             });
@@ -11119,6 +11120,7 @@ pub fn run() {
             reset_position,
             create_desktop_shortcut,
             get_cached_update_info,
+            stock::market_data,
             check_for_update,
             install_update,
             open_release_page,

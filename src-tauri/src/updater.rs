@@ -907,7 +907,7 @@ impl Sha256 {
 }
 
 #[cfg(windows)]
-mod winhttp_client {
+pub(crate) mod winhttp_client {
     use super::parse_http_url;
     use std::ffi::c_void;
     use std::ptr::{null, null_mut};
@@ -1231,7 +1231,11 @@ pub fn check_latest_update() -> Result<UpdateInfo, String> {
         .map_err(|e| format!("解析最新版本信息失败: {}", e))?;
 
     let install_kind = detect_install_kind();
-    let info = build_update_info_from_release(&rel, CURRENT_VERSION, install_kind);
+    let mut info = build_update_info_from_release(&rel, CURRENT_VERSION, install_kind);
+    // Upstream builds do not include the watch panel. Only link to release notes.
+    info.download_url = None;
+    info.release_url = REPO_RELEASES_PAGE.to_string();
+    info.changelog_url = REPO_RELEASES_PAGE.to_string();
     store_cached_update_info(&info);
     Ok(info)
 }

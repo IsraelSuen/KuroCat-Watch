@@ -1,4 +1,5 @@
 import './style.css';
+import { mountStocks, stockTabPreferred } from './stock/panel';
 import { syncDeskOptions } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -154,7 +155,7 @@ interface DisplaySelectorState {
   displays: DisplayOption[];
 }
 
-type MenuTabId = 'appearance' | 'interact' | 'system';
+type MenuTabId = 'appearance' | 'interact' | 'system' | 'stock';
 type InteractSectionId =
   | 'style'
   | 'fishing'
@@ -611,6 +612,7 @@ function formatHeaderCatName(cat: CatSkinConfig): string {
 }
 
 function switchTab(nextTab: MenuTabId): void {
+  if (nextTab === 'stock') mountStocks();
   activeTab = nextTab;
   document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
     const isActive = btn.dataset.tab === activeTab;
@@ -658,9 +660,10 @@ function renderFooterUpdateState(customLabel?: string, ready = false): void {
   if (customLabel) {
     hint.textContent = customLabel;
   } else if (hasUpd && cachedUpdateInfo) {
-    hint.textContent = `⬆ ${t('menu.update_ready', { ver: cachedUpdateInfo.latestVersion })}`;
+    hint.textContent = '查看原版 v' + cachedUpdateInfo.latestVersion;
   } else {
-    hint.textContent = t('menu.check_update', { ver: currentAppVersion });
+    hint.textContent = '盯盘版 v' + currentAppVersion;
+    if (btnCheckUpdateEl) btnCheckUpdateEl.title = '检查原版更新（仅查看，原版不含盯盘功能）';
   }
 }
 
@@ -1877,7 +1880,7 @@ async function triggerManualUpdateCheck(): Promise<void> {
     updateBusy = false;
     if (info.hasUpdate) {
       cachedUpdateInfo = info;
-      renderFooterUpdateState(`⬆ ${t('menu.update_ready', { ver: info.latestVersion })}`, true);
+      renderFooterUpdateState('查看原版 v' + info.latestVersion, true);
     } else {
       cachedUpdateInfo = info;
       renderFooterUpdateState(`✓ v${info.currentVersion}`, false);
@@ -1913,7 +1916,7 @@ async function bootstrap(): Promise<void> {
     const tabBtn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tab]');
     if (tabBtn) {
       const next = tabBtn.dataset.tab;
-      if (next === 'appearance' || next === 'interact' || next === 'system') {
+      if (next === 'appearance' || next === 'interact' || next === 'system' || next === 'stock') {
         switchTab(next);
       }
       return;
@@ -2570,7 +2573,7 @@ async function bootstrap(): Promise<void> {
       applyFishingSnapshot(loadedFishing);
     }
     // Smart default tab: idle -> Appearance (2-click cat switch); active fishing -> Interact (2-click stop/adjust)
-    activeTab = fishingState.active ? 'interact' : 'appearance';
+    activeTab = fishingState.active ? 'interact' : stockTabPreferred() ? 'stock' : 'appearance';
     const filterRemovedBuiltins = (list: CatSkinConfig[]) =>
       list.filter(
         (c) =>
@@ -2636,7 +2639,7 @@ async function bootstrap(): Promise<void> {
       }
     }
     const qTab = params.get('tab');
-    if (qTab === 'appearance' || qTab === 'interact' || qTab === 'system') {
+    if (qTab === 'appearance' || qTab === 'interact' || qTab === 'system' || qTab === 'stock') {
       activeTab = qTab;
     } else if (qTab === 'fishing') {
       activeTab = 'interact';
@@ -3139,7 +3142,7 @@ async function bootstrap(): Promise<void> {
         applyFishingSnapshot(latestFishing);
       }
       // Smart default tab each time menu opens: idle -> Appearance (2-click cat switch); active fishing -> Interact
-      switchTab(fishingState.active ? 'interact' : 'appearance');
+      switchTab(fishingState.active ? 'interact' : stockTabPreferred() ? 'stock' : 'appearance');
       recordingPauseHotkey = false;
       nameTagComposing = false;
       if (nameTagDebounceTimer !== null) {

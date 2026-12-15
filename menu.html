@@ -83,7 +83,7 @@
       </div>
 
       <!-- 3-Tab Segmented Bar: Appearance (Unified Wardrobe) | Interact (Fishing, Treats, Future Piano & Input) | System -->
-      <div class="menu-tabs menu-tabs-3" role="tablist" aria-label="Settings">
+      <div class="menu-tabs menu-tabs-4" role="tablist" aria-label="Settings">
         <button class="menu-tab-btn active" data-tab="appearance" type="button" role="tab" aria-selected="true">
           <svg width="11.5" height="11.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3l1.9 4.6L19 9.5l-4.2 3.1L16 17.8 12 15l-4 2.8 1.2-5.2L5 9.5l5.1-1.9L12 3z"></path>
@@ -109,6 +109,10 @@
           </svg>
           <span data-i18n="menu.tab_sys">系统</span>
         </button>
+        <button class="menu-tab-btn" data-tab="stock" type="button" role="tab" aria-selected="false">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l5-6 3 3 6-7M17 5h4v4"/></svg>
+          <span>股票</span>
+        </button>
       </div>
 
       <!-- Conditional Runtime Banner (shown only when pet is hidden or paused) -->
@@ -119,6 +123,7 @@
       </div>
 
       <div class="tab-body" id="menu-tab-body">
+        <div id="stock-panel" class="tab-panel hidden" data-tab-panel="stock"></div>
         <!-- Tab 1 (Default when Idle): Appearance (Built-in 8 + Imported Skins + Native & Plaza Accessories + Display/Size) -->
         <div class="tab-panel" data-tab-panel="appearance">
           <!-- Card 1: Built-in Characters & Inline Skin Import (2-click cat switching!) -->

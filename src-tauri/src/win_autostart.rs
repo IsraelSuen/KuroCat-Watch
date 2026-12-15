@@ -7,7 +7,7 @@
 //!   every subsequent Windows logon launches KuroCat silently with Administrator privileges.
 //! - The two channels are strictly mutually exclusive so Windows never double-launches normal + admin copies.
 
-pub const ADMIN_TASK_FOLDER_NAME: &str = "KuroCat";
+pub const ADMIN_TASK_FOLDER_NAME: &str = "KuroCatWatch";
 pub const ADMIN_TASK_NAME: &str = "AutoStartAdmin";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -451,7 +451,7 @@ mod win_impl {
     /// Queries the existing `HKCU\...\Run\KuroCat` string value, if present.
     pub fn query_windows_run_autostart() -> Option<String> {
         let subkey = to_wide(OsStr::new("Software\\Microsoft\\Windows\\CurrentVersion\\Run"));
-        let value_name = to_wide(OsStr::new("KuroCat"));
+        let value_name = to_wide(OsStr::new("KuroCatWatch"));
         unsafe {
             let mut hkey: HKEY = std::ptr::null_mut();
             if RegOpenKeyExW(HKEY_CURRENT_USER, subkey.as_ptr(), 0, KEY_QUERY_VALUE, &mut hkey) != 0

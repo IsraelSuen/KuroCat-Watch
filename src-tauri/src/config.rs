@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn default_cat_breed() -> String {
-    "black".to_string()
+    "tuxedo".to_string()
 }
 
 fn default_lao_wu_handover() -> bool {
@@ -13,7 +13,7 @@ fn default_lao_wu_handover() -> bool {
 }
 
 fn default_mcp_enabled() -> bool {
-    true
+    false
 }
 
 fn default_privacy_password_guard() -> bool {
@@ -228,7 +228,7 @@ fn hotkey_key_to_win_vk(key: &str) -> Option<u32> {
 }
 
 fn default_autostart() -> bool {
-    true
+    false
 }
 
 fn default_mcp_port() -> u16 {
@@ -303,7 +303,7 @@ pub fn normalize_render_mode(raw: &str) -> String {
 }
 
 pub fn default_collar_color() -> String {
-    "none".to_string()
+    "red".to_string()
 }
 
 pub fn normalize_collar_color(raw: &str) -> String {
@@ -413,7 +413,7 @@ pub fn normalize_cat_name_tags(
 }
 
 pub fn default_headphone_mode() -> String {
-    "off".to_string()
+    "on".to_string()
 }
 
 pub fn normalize_headphone_mode(raw: &str) -> String {
@@ -745,7 +745,7 @@ impl Default for AppSettings {
             mcp_port: default_mcp_port(),
             keyboard_layout: default_keyboard_layout(),
             trackpad_enabled: false,
-            white_keyboard: false,
+            white_keyboard: true,
             keyboard_orientation: default_keyboard_orientation(),
             privacy_password_guard: default_privacy_password_guard(),
             tail_key_mode: default_tail_key_mode(),
@@ -779,7 +779,7 @@ pub fn app_data_dir() -> PathBuf {
         let base = std::env::var("APPDATA")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from("."));
-        base.join("kuro-cat-pet")
+        base.join("kuro-cat-watch")
     }
     #[cfg(target_os = "macos")]
     {
@@ -882,8 +882,8 @@ pub fn set_windows_autostart(enabled: bool) -> Result<(), String> {
     }
 
     let subkey = to_wide("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
-    let value_name = to_wide("KuroCat");
-    let legacy_value_name = to_wide("KuroCatPet");
+    let value_name = to_wide("KuroCatWatch");
+    let legacy_value_name = to_wide("KuroCatWatchPet");
 
     unsafe {
         let mut hkey: HKEY = std::ptr::null_mut();
@@ -1026,7 +1026,7 @@ pub fn create_desktop_shortcut() -> Result<String, String> {
 
     let script = format!(
         "$desktop = [Environment]::GetFolderPath('Desktop'); \
-         $lnk = Join-Path $desktop 'KuroCat.lnk'; \
+         $lnk = Join-Path $desktop 'KuroCat 盯盘版.lnk'; \
          $ws = New-Object -ComObject WScript.Shell; \
          $s = $ws.CreateShortcut($lnk); \
          $s.TargetPath = '{exe}'; \

@@ -1,4 +1,5 @@
 import './pet.css';
+import { initStockBubbles } from './stock/bubbles';
 import type { PadPoint } from './trackpad';
 import { syncDeskOptions } from './deskOptions';
 import { invoke } from '@tauri-apps/api/core';
@@ -410,6 +411,7 @@ let nameTagComposing = false;
 let nameTagDebounceTimer: number | null = null;
 let lastSyncedTagBreed = '';
 const petStageEl = document.getElementById('pet-stage') as HTMLDivElement | null;
+const stockBubbles = document.getElementById('stock-bubbles') as HTMLDivElement | null;
 const agentBubbleEl = document.getElementById('agent-bubble') as HTMLDivElement | null;
 const santaHatBubbleEl = document.getElementById('santa-hat-bubble') as HTMLDivElement | null;
 const btnSantaHatBubbleCloseEl = document.getElementById(
@@ -2083,15 +2085,32 @@ function applyAgentBubbleStackPosition(): {
   const santaVisible = Boolean(
     santaHatBubbleEl && !santaHatBubbleEl.classList.contains('hidden'),
   );
-  const visible = agentVisible || santaVisible;
+  const stockVisible = !!stockBubbles && !stockBubbles.classList.contains('hidden');
+  if (stockBubbles) stockBubbles.dataset.peek = peek;
+  // Reserve the full stack before requesting the native window expansion.
+  // Near the top bezel only show complete rows that fit above the eyes.
+  let requestedStockH = 0;
+  let stockH = 0;
+  if (stockVisible && stockBubbles) {
+    const rows = Array.from(stockBubbles.children) as HTMLElement[];
+    for (const row of rows) row.style.display = '';
+    const gap = agentVisible || santaVisible ? 5 : 0;
+    requestedStockH = stockBubbles.offsetHeight + gap;
+    const available = appliedBubbleHeadroomLog + Math.max(42, stageH * 0.15);
+    for (let i = rows.length - 1; i > 0 && stockBubbles.offsetHeight > available; i--) {
+      rows[i].style.display = 'none';
+    }
+    stockH = stockBubbles.offsetHeight + gap;
+  }
+  const visible = agentVisible || santaVisible || stockVisible;
   const agentH = agentVisible && agentBubbleEl ? agentBubbleEl.offsetHeight : 0;
   const santaH = santaVisible && santaHatBubbleEl ? santaHatBubbleEl.offsetHeight : 0;
   const santaTailPx = santaVisible && !agentVisible ? 6 : 0;
   const stackGap = agentVisible && santaVisible ? 6 : 0;
-  const totalStackH = agentH + stackGap + santaH + santaTailPx;
+  const totalStackH = agentH + stackGap + santaH + santaTailPx + stockH;
   const topMargin = 6;
   const neededHeadroomLog = visible
-    ? Math.max(0, Math.ceil(totalStackH - anchor.builtInHeadroomPx))
+    ? Math.max(0, Math.ceil(totalStackH - stockH + requestedStockH - anchor.builtInHeadroomPx))
     : 0;
   const handoverActive = Boolean(document.documentElement.style.getPropertyValue('--pet-stage-w'));
   const neededHorizLog =
@@ -2108,6 +2127,9 @@ function applyAgentBubbleStackPosition(): {
     : anchor.desiredBottomPx;
   if (agentBubbleEl) {
     agentBubbleEl.style.setProperty('--agent-bubble-bottom', `${baseBottom}px`);
+  }
+  if (stockBubbles && stockVisible) {
+    stockBubbles.style.bottom = (baseBottom + totalStackH - stockBubbles.offsetHeight) + 'px';
   }
   if (santaHatBubbleEl) {
     santaHatBubbleEl.dataset.stacked = agentVisible ? 'above' : 'solo';
@@ -4218,6 +4240,10 @@ async function bootstrap(): Promise<void> {
       fishingSnapshot = hasLocalFishing
         ? mergeFishingSnapshots(normalizeFishingSnapshot(loadedFishing), fishingSnapshot)
         : normalizeFishingSnapshot(loadedFishing);
+    }
+    // Match the pictured outfit on a clean install. Respect all later changes.
+    if (!loadedKnitting && !localStorage.getItem(KNITTING_STORAGE_KEY)) {
+      knittingPersisted = { ...knittingPersisted, santaHatUnlocked: true, wearSantaHat: true, santaHatBubbleDismissed: true };
     }
     if (loadedKnitting && typeof loadedKnitting === 'object') {
       let hasLocalKnitting = false;
@@ -6636,4 +6662,8 @@ async function bootstrap(): Promise<void> {
   }
 }
 
+if (stockBubbles && typeof BroadcastChannel !== 'undefined') {
+  initStockBubbles(stockBubbles, () => scheduleAgentBubbleLayout(),
+    () => settings.soundEnabled && !settings.soundMuted ? normalizeVolume(settings.soundVolume) : 0);
+}
 void bootstrap();

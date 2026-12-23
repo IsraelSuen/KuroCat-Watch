@@ -1,5 +1,10 @@
 import './panel.css';
+import { quoteReason, type QuoteReason } from './quote-reason.ts';
+import { bindQuoteReason } from './quote-reason-ui.ts';
 import { StockChart } from './chart.ts';
+import { bindStockSearch } from './stock-search-ui.ts';
+import { codeInput } from './stock-search.ts';
+import { bindWatchOrder, moveWatchItem } from './watch-order.ts';
 import {
   market,
   candidates,
@@ -35,6 +40,7 @@ import {
   logKey,
   prefKey,
   fetchQuotes,
+  fetchStockSuggestions,
 } from './store.ts';
 
 const labels = ['行情', '自选', '指标', '信号', '提醒', '设置'];
@@ -71,6 +77,7 @@ const refreshIcon =
   '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6v5h-5M4 18v-5h5M5 9a7.5 7.5 0 0 1 13-2l2 4M4 13l2 4a7.5 7.5 0 0 0 13-2"/></svg>';
 const displayTime = (t: number) => (t ? cnClock(t).time : '—');
 const durations = (sec: number) => (sec === 3600 ? '1 小时' : sec >= 60 ? sec / 60 + ' 分' : sec + ' 秒');
+const watchGrip = '<svg width="14" height="16" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 4h.01m5.99 0h.01M5 9h.01m5.99 0h.01M5 14h.01m5.99 0h.01"/></svg>';
 const stockKey = 'watch.view.v1';
 let mounted = false;
 export function stockTabPreferred() {
@@ -101,6 +108,26 @@ export function mountStocks() {
   let memo: Record<string, Point[]> = {};
   let chart: StockChart | undefined;
   let returnScroll = 0;
+  const reasons = bindQuoteReason(root, scroll);
+  const suggestion = bindStockSearch(
+    root, scroll, fetchStockSuggestions,
+    () => [...s.list, ...Object.values(st.quotes)],
+    (code) => s.list.some((item) => item.code === code),
+    (item) => {
+      error = '';
+      matches = [];
+      if (add({ code: item.code, name: item.name })) {
+        notice = '已添加 ' + item.name;
+        draft = '';
+        save();
+        if (!error) channel.postMessage('refresh');
+      } else if (!error) {
+        notice = item.name + ' 已在自选。';
+      }
+      paint();
+      root.querySelector<HTMLInputElement>('#sw-add input')?.focus({ preventScroll: true });
+    },
+  );
   function chartLink(code: string, suffix = '') {
     return `<button type="button" class="sw-name sw-open-chart" data-sw="chart" data-id="${esc(code)}" title="${esc(name(code))} · ${esc(code)} · 查看分时和日 K">${esc(name(code))}${suffix}</button>`;
   }
@@ -131,8 +158,10 @@ export function mountStocks() {
   const points = (code: string) =>
     (memo[code] ??= compute(mergedBars(cache[code]?.bars ?? [], st.quotes[code]), code, s, st.quotes[code]));
   const touches = (p: Point) => p.hits.filter((id) => s.indicators.includes(events[id]?.[0] ?? id));
-  function activeRules(series: Point[]) {
-    return s.rules.filter((r) => r.on && series.slice(-r.hold).some((p) => p.matches.includes(r.id)));
+  function reasonBadge(code: string, summary: QuoteReason) {
+    return '<button type="button" class="sw-badge sw-reason-badge ' + summary.tone + '" data-quote-reason="' +
+      esc(code) + '" data-reason-name="' + esc(name(code)) + '" data-reason-lines="' +
+      esc(summary.lines.join('\n')) + '" aria-label="' + esc(summary.tag + '：查看原因') + '">' + esc(summary.tag) + '</button>';
   }
   function swing(series: Point[]) {
     const data = series.slice(-20).map((v) => v.close);
@@ -151,41 +180,23 @@ export function mountStocks() {
   function quoteCard(code: string) {
     const q = st.quotes[code],
       series = points(code),
-      rules = activeRules(series);
+      summary = quoteReason(code, q, series, s, st, !!cache[code]?.bars.length);
     const recent = series
       .slice(-30)
       .reverse()
       .flatMap((p) => touches(p).map((id) => eventName(id, s) + ' ' + p.date.slice(5)))
       .slice(0, 3);
-    const stale =
-      st.missing.includes(code) ||
-      !!st.error ||
-      st.failedBars.includes(code) ||
-      (cnClock().live && !isFresh(q, cnClock()));
-    const tag = rules[0]?.tag ?? '先观察';
     if (!q)
       return box(
-        row(chartLink(code), badge(st.busy ? '获取中' : st.last ? '无报价' : '待刷新')) + tip(code),
+        row(chartLink(code), reasonBadge(code, summary)) + tip(code),
         'sw-wait sw-click-card',
       );
     const change = pct(q),
-      tone = color(change),
-      validTag = stale ? '缓存' : tag;
+      tone = color(change);
     return box(
       row(
         chartLink(code) + `<b class="sw-price ${tone}">${fmt(q.close, q.digits)}</b>`,
-        badge(
-          validTag,
-          stale
-            ? ''
-            : tag.includes('风险')
-              ? 'green'
-              : tag.includes('突破')
-                ? 'red'
-                : rules.length
-                  ? 'gold'
-                  : '',
-        ),
+        reasonBadge(code, summary),
       ) +
         row(
           `<b class="${tone}">${signed(q.close - q.prev, q.digits)}　${signed(change)}%</b>${swing(series)}`,
@@ -308,21 +319,26 @@ export function mountStocks() {
     return (
       box(
         row('<b>自选股</b>', badge(s.list.length + ' 只')) +
-          (s.list
-            .map((o) =>
-              row(
-                chartLink(o.code, ` <small>（${esc(o.code)}）</small>`),
-                btn('删除', 'remove', o.code),
-                'sw-watch',
-              ),
-            )
-            .join('') || tip('暂无自选股')),
+          (s.list.length > 1 ? tip('拖住左侧手柄上下排序，也可聚焦手柄后按 ↑↓ 键。行情页会同步。') : '') +
+          (s.list.length
+            ? '<div class="sw-watch-list" data-watch-list role="list" aria-label="自选股排序">' +
+              s.list.map((o, index) => {
+                const label = `排序 ${name(o.code)}，第 ${index + 1} / ${s.list.length} 位，按上下方向键移动`;
+                return `<div class="sw-row sw-watch" role="listitem" data-watch-code="${esc(o.code)}">` +
+                  (s.list.length > 1 ? `<button type="button" class="sw-watch-grip" data-watch-grip title="按住上下拖动，或使用 ↑↓ 键" aria-label="${esc(label)}">${watchGrip}</button>` : '') +
+                  chartLink(o.code, ` <small>（${esc(o.code)}）</small>`) +
+                  btn('删除', 'remove', o.code) + '</div>';
+              }).join('') + '</div>'
+            : tip('暂无自选股')),
       ) +
       box(
         '<b>添加</b>' +
-          `<form id="sw-add">${row('<input type="text" name="codes" required maxlength="500" value="' + esc(draft) + '" placeholder="600519、000001、510300">', '<button type="submit" ' + (pending ? 'disabled' : '') + '>' + (pending ? '查询中' : '添加') + '</button>')}</form>` +
+          `<form id="sw-add">${row(
+            '<input type="text" name="codes" required maxlength="500" role="combobox" aria-label="中文证券名称或代码" aria-autocomplete="list" aria-controls="sw-suggestions" aria-expanded="false" autocomplete="off" spellcheck="false" value="' + esc(draft) + '" placeholder="中文名称或证券代码">',
+            '<button type="submit" ' + (pending ? 'disabled' : '') + '>' + (pending ? '查询中' : '搜索 / 添加') + '</button>',
+          )}<div id="sw-suggestions" class="sw-suggestions" role="listbox" aria-label="证券搜索结果" hidden></div><p id="sw-search-status" class="sw-note" role="status" hidden></p></form>` +
           tip(
-            '可批量添加股票、ETF、指数，用空格或逗号隔开。同码时请选市场，也可输入 sh000001、sz000001 或 bj 加六位代码。',
+            '试试「茅台」「东方海」「半导体设备」，从下方结果选择。代码仍可用空格或逗号批量输入；同码时区分市场。搜索词会发给腾讯行情。',
           ) +
           (notice ? '<p class="sw-alert">' + esc(notice) + '</p>' : '') +
           matches.map((o) => row(esc(o.name) + ' (' + o.code + ')', btn('加入', 'choose', o.code))).join(''),
@@ -603,7 +619,30 @@ export function mountStocks() {
     );
   }
   const pages = [overview, watchlist, indicators, rules, reminders, settings];
+  const stopWatchDrag = bindWatchOrder(root, scroll, (code, to, keyboard) => {
+    const next = moveWatchItem(s.list, code, to);
+    if (next === s.list) return;
+    error = '';
+    s.list = next;
+    save();
+    paint();
+    if (keyboard && !error) {
+      const row = Array.from(root.querySelectorAll<HTMLElement>('[data-watch-code]')).find(
+        (el) => el.dataset.watchCode === code,
+      );
+      row?.querySelector<HTMLButtonElement>('[data-watch-grip]')?.focus({ preventScroll: true });
+      if (row) {
+        const r = row.getBoundingClientRect(), body = scroll.getBoundingClientRect();
+        const top = Math.max(body.top, root.querySelector('.sw-top')!.getBoundingClientRect().bottom);
+        if (r.top < top) scroll.scrollTop -= top - r.top + 3;
+        else if (r.bottom > body.bottom) scroll.scrollTop += r.bottom - body.bottom + 3;
+      }
+    }
+  });
   function paint(top = false) {
+    stopWatchDrag();
+    const reasonFocus = reasons.beforePaint();
+    suggestion.reset();
     const saved = scroll.scrollTop;
     if (!s.list.some((x) => x.code === testCode)) testCode = s.list[0]?.code ?? '';
     const content = chart
@@ -646,6 +685,7 @@ export function mountStocks() {
       updateChart();
     }
     scroll.scrollTop = top || error || confirmId ? 0 : saved;
+    reasons.afterPaint(reasonFocus);
   }
   function updateView(e: StorageEvent) {
     if (e.key === stateKey) st = getState();
@@ -852,8 +892,14 @@ export function mountStocks() {
     e.preventDefault();
     const form = e.target as HTMLFormElement;
     if (form.id === 'sw-add') {
+      if (suggestion.composing()) return;
       draft = String(new FormData(form).get('codes'));
-      void search(draft);
+      const codes = codeInput(draft);
+      if (codes) void search(codes);
+      else if (!suggestion.submit(draft)) {
+        error = '请输入中文证券名称（可用一部分），或六位代码。';
+        paint();
+      }
     } else {
       saveEdit(form);
       root.querySelector('.sw-error')!.textContent = error;

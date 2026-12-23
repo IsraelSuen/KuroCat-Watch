@@ -1,4 +1,4 @@
-# KuroCat 盯盘版 · KuroCat Watch 1.1.0
+# KuroCat 盯盘版 · KuroCat Watch 1.1.4
 
 在 Windows 桌面养一只会敲键盘的奶牛猫，顺便让它帮你看行情。把沪深京股票、ETF 或指数加入自选，**点击行情卡即可查看分时、日 K 和 20 日、60 日均线**。也可以设好到价、涨跌幅或组合条件。信号触发时，小猫会在头顶弹出气泡。收起面板后，小猫仍会继续盯盘。
 
@@ -10,7 +10,7 @@
 
 ## 开始使用
 
-**[下载安装版 EXE](https://github.com/IsraelSuen/KuroCat-Watch/releases/download/v1.1.0/KuroCat-Watch-Setup-x64.exe)** · [下载免安装版 ZIP](https://github.com/IsraelSuen/KuroCat-Watch/releases/download/v1.1.0/KuroCat-Watch-Portable-x64.zip) · [SHA-256 校验值](https://github.com/IsraelSuen/KuroCat-Watch/releases/download/v1.1.0/SHA256SUMS.txt) · [全部版本](https://github.com/IsraelSuen/KuroCat-Watch/releases)
+[查看 GitHub 已公开版本](https://github.com/IsraelSuen/KuroCat-Watch/releases)。如果你收到的是单独发来的 v1.1.4 安装包或免安装包，请用相应附件，不要从旧版下载地址升级。
 
 适用于 **Windows 10 / 11 x64**，需要 [Microsoft Edge WebView2 Evergreen 运行时](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)。如果原版 KuroCat 正在运行，请先从托盘退出。两个版本共用单实例锁，同时启动会唤起已有窗口。
 
@@ -22,10 +22,14 @@
 
 安装包和免安装版尚未签名。Windows 可能提示未知发布者，请核对文件来源和 SHA-256 校验值。
 
+### 查看行情状态的原因
+
+在「股票 → 行情」，鼠标悬停在「先观察」「风险提醒」等标签上，或用 Tab 聚焦标签，可查看该证券的实际判定、数值和触发日期。此前触发且仍在保留期内的标签会注明，不把「最新信号」或缓存当成新触发。按 Esc 收起。
+
 ### 第一次打开
 
 1. 右键桌面小猫或点击系统托盘图标，打开 **股票**。先点 **仅刷新一次**，确认能看到报价和时间。
-2. 打开 **自选**，可删除预置的 7 只示例证券。输入 `600519 510300 sz000001`，按回车或点 **添加**。
+2. 打开 **自选**，可删除预置的 7 只示例证券。输入「茅台」「东方海」或「半导体设备」，从下拉搜索结果选择。也可输入 `600519 510300 sz000001`，按回车或点 **搜索 / 添加**。拖动左侧六点手柄可调整顺序，松手后自动保存，「行情」按相同顺序显示。
 3. 打开 **指标**，在 **试算用** 中选一只证券，点某个指标旁的 **试算** 查看计算结果。试算不会发送提醒。
 4. 在 **信号** 中选择要接收的规则，再打开顶部的 **监控**。监控初始关闭，重启后会记住上次选择。
 5. 休市时也能检查气泡效果。打开 **股票 → 设置 → 发送测试气泡**，无须等到交易时段。

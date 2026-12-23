@@ -11121,6 +11121,7 @@ pub fn run() {
             create_desktop_shortcut,
             get_cached_update_info,
             stock::market_data,
+            stock::market_search,
             check_for_update,
             install_update,
             open_release_page,

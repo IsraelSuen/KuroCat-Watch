@@ -1,6 +1,20 @@
-# KuroCat 盯盘版 1.1.0
+# KuroCat 盯盘版 1.1.4
 
 这是基于 [qianyiai/KuroCat v5.2.2](https://github.com/qianyiai/KuroCat/tree/56293a599b7116c734c5afd1eac82b2638b0c7f5) 的非官方 Windows 分支。上游许可见 [LICENSE](LICENSE)。上游文档中的预编译下载不包含本分支功能。首次使用请看 [盯盘说明](distribution/ReadMe.txt)。
+
+## 1.1.4 状态解释
+
+- 行情卡标签支持悬停和键盘查看实际判定、触发日、组合条件、旧标签保留或数据不足说明。
+
+## 1.1.3 自选名称搜索
+
+- 股票 → 自选 → 添加：输入中文名称片段，从下拉结果中按名称和交易所、代码选证券。也可用 ↑↓ 后回车。中文输入法选字尚未确认时不会发请求。
+- 在线联想使用腾讯公开查询，可能因网络、服务或证券覆盖而变化。失败时显示可用的本机匹配，或继续用原有批量代码入口。港美股、场外基金不加入此列表。
+
+## 1.1.1 自选拖排
+
+- 股票 → 自选：拖动行左侧手柄，放开后保存顺序，行情页同步。也可聚焦手柄后按 ↑↓ 键。
+- 自选仍存于原有本地配置中，无须迁移；点击证券名称查看图表，删除仍需单独确认。
 
 ## 1.1 图表更新
 
@@ -24,9 +38,11 @@
 
 ```sh
 npm ci
-node --test tests/stock.test.mjs
+node --test tests/stock.test.mjs tests/watch-order.test.mjs tests/stock-search.test.mjs
 npm run build
 ```
+
+可选：安装 Playwright 后，运行 `node --test tests/watch-order.browser.mjs`，用编译完成的菜单验证拖排。该测试不连接行情源。
 
 在原生 Windows 10/11 x64 上可使用 Visual Studio C++ Build Tools、Windows SDK、Rust MSVC 和 WebView2 Runtime，运行下列命令生成含前端的桌面程序。
 

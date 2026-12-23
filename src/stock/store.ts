@@ -1,4 +1,5 @@
 import { parseMinutes } from './intraday.ts';
+import { parseStockSuggestions } from './stock-search.ts';
 import { invoke } from '@tauri-apps/api/core';
 import {
   defaults,
@@ -54,6 +55,10 @@ export function preferences(): Settings {
 async function fetchText(codes: string[], daily: boolean, minute = false) {
   const data = await invoke<ArrayBuffer>('market_data', { codes, daily, minute });
   return new TextDecoder(daily || minute ? 'utf-8' : 'gb18030').decode(new Uint8Array(data));
+}
+export async function fetchStockSuggestions(query: string) {
+  const data = await invoke<ArrayBuffer>('market_search', { keyword: query });
+  return parseStockSuggestions(new TextDecoder('utf-8').decode(new Uint8Array(data)));
 }
 export const fetchQuotes = async (codes: string[]) => parseQuotes(await fetchText(codes, false));
 export const fetchBars = async (code: string) => parseBars(await fetchText([code], true), code);
